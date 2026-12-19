@@ -868,6 +868,7 @@ def prepare_mm_inputs(
                             owner_rids=owner_rids,
                         )
             finally:
+                mm_schedule.clear_prefetched_mm_embeddings()
                 # Fence even on partial-batch errors where earlier async reads were queued.
                 if pool_leases:
                     _record_embedding_pool_leases(pool_leases)

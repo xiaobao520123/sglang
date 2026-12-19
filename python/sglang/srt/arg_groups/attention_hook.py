@@ -722,6 +722,7 @@ def handle_deterministic_inference(server_args: Any):
 
         # For VLM
         envs.SGLANG_VLM_CACHE_SIZE_MB.set(0)
+        envs.SGLANG_VLM_HOST_CACHE_SIZE_MB.set(0)
         # TODO remove this environment variable as a whole
         envs.SGLANG_ENABLE_DETERMINISTIC_INFERENCE.set(True)
 

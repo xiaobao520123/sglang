@@ -2162,7 +2162,8 @@ class Envs:
     # Multimodal processing
     # ===================================================================
     SGLANG_VLM_CACHE_SIZE_MB = EnvInt(100)
-    # Pinned host MB for copies of the embeddings the VLM cache evicts. 0 = off.
+    # Pinned host MB for multimodal embedding cache (write-through when
+    # SGLANG_VLM_CACHE_SIZE_MB=0, L2 spill tier when >0). 0 = off.
     SGLANG_VLM_HOST_CACHE_SIZE_MB = EnvInt(0)
     # A request whose videos exceed this many tokens, and whose combined video embedding the
     # cache cannot hold, is encoded by the frame groups each chunk touches, on models that

@@ -1131,3 +1131,78 @@ def test_images_and_short_videos_keep_main_calls_with_frame_groups_declared(
         ("set", "combined", 0, (), (8, HIDDEN)),
     ]
     reconstruct.assert_not_called()
+
+
+@pytest.mark.parametrize("per_request", [False, True])
+def test_zero_device_cache_holds_cut_image_tail_across_chunks_without_reencode(
+    monkeypatch, per_request
+):
+    """With max_size=0 (pure host mode), an image cut across chunked-prefill
+    chunks is encoded once and its unconsumed tail is released on the final chunk."""
+    monkeypatch.setattr(mm_schedule, "_is_hip", per_request)
+    mm_schedule.init_mm_embedding_cache(0, host_size=1 << 20)
+    items = _make_items()
+    encoder = Mock(side_effect=_encoder_list)
+    outs = []
+    for prefix_len, extend_len in CHUNKS:
+        chunk, _ = mm_schedule._get_chunked_prefill_embedding(
+            encoder,
+            items,
+            [0, len(items)],
+            [prefix_len],
+            [extend_len],
+            [ITEM_OFFSETS],
+            torch.zeros(extend_len, dtype=torch.long),
+            owner_rids=["req-cut"],
+        )
+        outs.append(chunk)
+
+    expected = _run_by_item_chunks(_encoder_list)
+    _assert_chunks_equal(outs, expected)
+    # ITEM_OFFSETS = [(2, 5), (9, 14), (20, 24)] across chunks [0,8), [8,16), [16,24), [24,30):
+    # item 2 spans [16,24) and [24,30) -> encoded once on chunk 3, held tail used on chunk 4.
+    assert encoder.call_count == 3
+    assert mm_schedule._held_chunk_embeddings == {}
+
+
+def test_zero_device_cache_holds_full_path_tail_across_chunks_without_reencode():
+    mm_schedule.init_mm_embedding_cache(0, host_size=1 << 20)
+    items = _make_items()
+    encoder = Mock(side_effect=_encoder_tensor)
+    input_ids = torch.zeros(TOTAL_LEN, dtype=torch.long)
+    outs = []
+    for prefix_len, extend_len in CHUNKS:
+        chunk, _ = mm_schedule._get_chunked_embedding_full(
+            encoder,
+            items,
+            ITEM_OFFSETS,
+            prefix_len,
+            extend_len,
+            input_ids,
+            _CPU,
+            owner_rid="req-full",
+        )
+        outs.append(chunk)
+
+    _assert_chunks_equal(outs, _run_full_chunks(_encoder_tensor))
+    encoder.assert_called_once()
+    assert mm_schedule._held_chunk_embeddings == {}
+
+
+@pytest.mark.parametrize(
+    "request_exit", [_abort_without_session, _abort_in_session, _retract, _finish]
+)
+def test_every_request_exit_releases_only_its_own_held_chunk_embeddings(request_exit):
+    for rid in ("r", "other"):
+        mm_schedule._hold_chunk_embedding(
+            rid, (0, b"k"), 2, 6, torch.zeros(4, HIDDEN)
+        )
+    req = MagicMock(
+        rid="r",
+        retraction_count=0,
+        session=None,
+        multimodal_inputs=None,
+        input_embeds=None,
+    )
+    request_exit(req)
+    assert set(mm_schedule._held_chunk_embeddings) == {"other"}

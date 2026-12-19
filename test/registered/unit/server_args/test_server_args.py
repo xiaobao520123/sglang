@@ -4863,6 +4863,9 @@ class TestDeepEPv2Args(CustomTestCase):
         model_config.swa_head_dim = model_config.swa_v_head_dim = 128
         with (
             envs.SGLANG_VLM_CACHE_SIZE_MB.override(envs.SGLANG_VLM_CACHE_SIZE_MB.get()),
+            envs.SGLANG_VLM_HOST_CACHE_SIZE_MB.override(
+                envs.SGLANG_VLM_HOST_CACHE_SIZE_MB.get()
+            ),
             envs.SGLANG_ENABLE_DETERMINISTIC_INFERENCE.override(
                 envs.SGLANG_ENABLE_DETERMINISTIC_INFERENCE.get()
             ),

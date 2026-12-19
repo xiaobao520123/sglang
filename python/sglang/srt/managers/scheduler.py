@@ -248,6 +248,7 @@ from sglang.srt.managers.min_free_slots_delayer import (
 )
 from sglang.srt.managers.mm_schedule import (
     clear_mm_embedding_cache,
+    prefetch_mm_embeddings_for_batch,
     release_held_video_tail,
 )
 from sglang.srt.managers.mm_utils import duplicate_pad_mm_input_ids, join_padded_mm_turn
@@ -6274,6 +6275,10 @@ class Scheduler(
             load_pending = batch.hicache_consumer_index >= 0 or batch.pp_linker_load
             for req in batch.reqs:
                 self.maybe_send_cached_prefix(req, allow_send=not load_pending)
+
+        # Start async H2D prefetch for host-cached multimodal embeddings so PCIe
+        # transfers overlap with forward-batch setup (and the prior step in overlap mode).
+        prefetch_mm_embeddings_for_batch(batch)
 
         # Run forward
         if self.is_generation:

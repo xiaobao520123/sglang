@@ -114,14 +114,19 @@ class TestSchedulerFlushCacheAfterRetract(unittest.TestCase):
 
     def test_flush_cache_drops_cached_mm_embeddings(self):
         """Encoder outputs cached before a weight update must not survive the flush."""
-        cache = MultiModalStaticCache(max_size=1 << 20)
+        cache = MultiModalStaticCache(max_size=1 << 20, host_size=4096)
         cache.set(mm_hash=1, embedding=EmbeddingResult(embedding=torch.zeros(4, 8)))
+        # Simulate an entry present in the host tier index as well.
+        cache.host_tier.index[2] = (0, 64, torch.float32, (2, 8), torch.device("cpu"), None)
+        cache.host_tier.head = 512
         scheduler = self._new_scheduler()
 
         with patch.object(mm_schedule, "embedding_cache", cache):
             self.assertTrue(scheduler.flush_cache())
 
         self.assertEqual(len(cache), 0)
+        self.assertEqual(len(cache.host_tier.index), 0)
+        self.assertEqual(cache.host_tier.head, 0)
 
 
 if __name__ == "__main__":

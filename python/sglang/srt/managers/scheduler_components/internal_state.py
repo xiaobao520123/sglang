@@ -55,6 +55,7 @@ class SchedulerInternalStateController:
         for contribute in (
             self._add_topology,
             self._add_memory_usage,
+            self._add_mm_embedding_cache,
             self._add_disaggregation,
             self._add_elastic_ep,
             self._add_speculative,
@@ -95,6 +96,13 @@ class SchedulerInternalStateController:
                 None if draft_worker is None else draft_worker.graph_memory_usage
             ),
         )
+
+    def _add_mm_embedding_cache(self, state: Dict[str, Any]) -> None:
+        from sglang.srt.managers.mm_schedule import get_mm_embedding_cache_stats
+
+        stats = get_mm_embedding_cache_stats()
+        if stats is not None:
+            state["mm_embedding_cache"] = stats
 
     def _add_disaggregation(self, state: Dict[str, Any]) -> None:
         # PD role switch: report this instance's role and the decode CUDA graph

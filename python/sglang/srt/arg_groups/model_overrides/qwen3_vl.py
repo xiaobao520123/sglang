@@ -100,7 +100,9 @@ def _qwen3vl_hopper_serving_overrides(server_args: Any, hf_config: Any) -> dict:
         preprocess_cache_size_mb = 0
         updates["mm_preprocess_cache_size_mb"] = 0
     cache_retention_enabled = (
-        preprocess_cache_size_mb > 0 or envs.SGLANG_VLM_CACHE_SIZE_MB.get() > 0
+        preprocess_cache_size_mb > 0
+        or envs.SGLANG_VLM_CACHE_SIZE_MB.get() > 0
+        or envs.SGLANG_VLM_HOST_CACHE_SIZE_MB.get() > 0
     )
     if (
         cfg.mm_feature_transport is None

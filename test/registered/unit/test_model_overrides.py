@@ -1857,8 +1857,10 @@ class TestQwen3VLHopperServingOverrides(CustomTestCase):
     def setUp(self):
         super().setUp()
         self.addCleanup(envs.SGLANG_VLM_CACHE_SIZE_MB.clear)
+        self.addCleanup(envs.SGLANG_VLM_HOST_CACHE_SIZE_MB.clear)
         self.addCleanup(envs.SGLANG_MM_FEATURE_CACHE_MB.clear)
         envs.SGLANG_VLM_CACHE_SIZE_MB.clear()
+        envs.SGLANG_VLM_HOST_CACHE_SIZE_MB.clear()
         envs.SGLANG_MM_FEATURE_CACHE_MB.clear()
 
     @staticmethod

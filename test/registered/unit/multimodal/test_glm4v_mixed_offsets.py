@@ -2,6 +2,7 @@ import asyncio
 import threading
 from concurrent.futures import Future
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -652,6 +653,25 @@ def test_glm4v_computes_mrope_positions_when_enabled(monkeypatch):
     assert len(calls) == 2
     assert out.mrope_positions.shape == (3, 3)
     assert out.mrope_position_delta.shape == (1, 1)
+
+
+def test_glm4v_enables_gpu_video_decode_by_default_and_respects_cpu_override():
+    assert Glm4vImageProcessor.video_preprocessing_device is None
+    assert Glm4vImageProcessor.gpu_video_decode is True
+
+    with patch(
+        "sglang.srt.multimodal.multimodal_processor_mixin.load_video",
+        return_value="decoder",
+    ) as load_video:
+        Glm4vImageProcessor._load_single_item("clip.mp4", Modality.VIDEO)
+        Glm4vImageProcessor._load_single_item(
+            "clip.mp4", Modality.VIDEO, video_decode_device="cpu"
+        )
+
+    assert load_video.call_args_list == [
+        (("clip.mp4",), {"use_gpu": True}),
+        (("clip.mp4",), {"use_gpu": False}),
+    ]
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ class EncoderMediaProcessorConfig:
     """Optional model-declared media loading behavior for encoder mode."""
 
     image_decode_mode: bool | str = False
+    gpu_video_decode: bool = False
     apply_exif_orientation: bool = True
     # Mirrors the unified processor's smart_rgb_conversion: transparency is
     # composited by smart_to_rgb instead of dropped by convert("RGB").

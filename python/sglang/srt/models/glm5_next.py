@@ -2146,10 +2146,12 @@ class Glm5NextForConditionalGeneration(nn.Module):
                     g128=g128,
                 )
 
-    # An encoder-only server loads images as Glm4vImageProcessor does unified;
-    # its GPU decode applies only under SGLANG_ENCODER_IMAGE_PROCESSOR_USE_GPU.
+    # An encoder-only server loads images and videos as Glm4vImageProcessor does
+    # unified; its GPU decode applies only under SGLANG_ENCODER_IMAGE_PROCESSOR_USE_GPU.
     encoder_media_processor_config = EncoderMediaProcessorConfig(
-        image_decode_mode=True, smart_rgb_conversion=True
+        image_decode_mode=True,
+        gpu_video_decode=True,
+        smart_rgb_conversion=True,
     )
 
     def get_hidden_dim(self, module_name: str, layer_idx: int):

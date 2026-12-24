@@ -787,5 +787,46 @@ class TestMooncakeRegistration(CustomTestCase):
         self.assertIs(ctx.exception.__cause__, backend_error)
 
 
+class TestEncoderGpuVideoDecode(CustomTestCase):
+    def test_glm_loop_enables_encoder_gpu_video_decode_config(self):
+        from sglang.srt.models.glm_loop import GlmLoopForConditionalGeneration
+        from sglang.srt.multimodal.encoder_preprocessing import (
+            resolve_encoder_media_processor_config,
+        )
+
+        config = resolve_encoder_media_processor_config(
+            GlmLoopForConditionalGeneration
+        )
+        self.assertTrue(config.gpu_video_decode)
+
+    def test_load_single_item_enables_gpu_video_decode_when_configured(self):
+        from sglang.srt.multimodal.encoder_preprocessing import (
+            EncoderMediaProcessorConfig,
+        )
+
+        cases = [
+            (True, True, True),
+            (True, False, False),
+            (False, True, False),
+            (False, False, False),
+        ]
+        for model_gpu_video, encoder_gpu, expected_use_gpu in cases:
+            with self.subTest(
+                model_gpu_video=model_gpu_video, encoder_gpu=encoder_gpu
+            ):
+                preprocessor = EncoderPreprocessor.__new__(EncoderPreprocessor)
+                preprocessor.use_image_processor_gpu = encoder_gpu
+                preprocessor.encoder_media_processor_config = (
+                    EncoderMediaProcessorConfig(gpu_video_decode=model_gpu_video)
+                )
+                with patch(
+                    "sglang.srt.disaggregation.encoder.preprocessor.load_video",
+                    return_value="decoder",
+                ) as load_video:
+                    out = preprocessor._load_single_item("clip.mp4", Modality.VIDEO)
+                self.assertEqual(out, "decoder")
+                load_video.assert_called_once_with("clip.mp4", use_gpu=expected_use_gpu)
+
+
 if __name__ == "__main__":
     unittest.main()

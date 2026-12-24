@@ -158,11 +158,26 @@ class EncoderPreprocessor:
         self.model_audio_sr = self._resolve_audio_sr()
         logger.info(f"Resolved model audio sample rate: {self.model_audio_sr} Hz")
 
+        worker_initializer = None
+        if (
+            self.use_image_processor_gpu
+            and self.encoder_media_processor_config.gpu_video_decode
+            and isinstance(self.device, (str, torch.device))
+            and str(self.device).startswith("cuda")
+            and torch.cuda.is_available()
+        ):
+            gpu_id = torch.device(self.device).index
+            if gpu_id is None:
+                gpu_id = torch.cuda.current_device()
+            worker_initializer = functools.partial(torch.cuda.set_device, gpu_id)
+
         self.preproc_executor = concurrent.futures.ThreadPoolExecutor(
-            max_workers=envs.SGLANG_ENCODER_PREPROC_WORKERS.get()
+            max_workers=envs.SGLANG_ENCODER_PREPROC_WORKERS.get(),
+            initializer=worker_initializer,
         )
         self.io_executor = concurrent.futures.ThreadPoolExecutor(
-            max_workers=envs.SGLANG_ENCODER_MM_LOAD_WORKERS.get()
+            max_workers=envs.SGLANG_ENCODER_MM_LOAD_WORKERS.get(),
+            initializer=worker_initializer,
         )
 
     # ------------------------------------------------------------------
@@ -360,7 +375,11 @@ class EncoderPreprocessor:
                     }
                 return img
             elif modality == Modality.VIDEO:
-                vid = load_video(data, use_gpu=False)
+                gpu_video_decode = (
+                    self.encoder_media_processor_config.gpu_video_decode
+                    and self.use_image_processor_gpu
+                )
+                vid = load_video(data, use_gpu=gpu_video_decode)
                 if (
                     media_metadata
                     and self.encoder_media_processor_config.preserve_media_metadata
@@ -771,6 +790,18 @@ class EncoderPreprocessor:
             raise ValueError("No video processor available")
 
         videos, video_processor_kwargs = await self._flatten_and_load_videos(mm_items)
+        if getattr(self, "use_image_processor_gpu", False) and getattr(
+            getattr(self, "encoder_media_processor_config", None),
+            "gpu_video_decode",
+            False,
+        ):
+            video_device = (
+                (getattr(self, "vision_config", None) or {})
+                .get("video", {})
+                .get("device")
+            )
+            if video_device is not None:
+                video_processor_kwargs.setdefault("device", video_device)
         processor_input = await asyncio.get_running_loop().run_in_executor(
             self.preproc_executor,
             functools.partial(

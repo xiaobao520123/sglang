@@ -533,7 +533,6 @@ class Glm4vImageProcessor(SGLangBaseProcessor):
     pixel_values_in_model_dtype = True
     smart_rgb_conversion = True
     generates_input_ids_from_raw_prompt = True
-    video_preprocessing_device = "cpu"
     models = [
         m
         for m in [
